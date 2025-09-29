@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
+import axios from "axios";
 import Login from "./components/login";
 import TaskForm from "./components/TaskForm";
 import TaskList from "./components/tasklista";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 function App() {
   const [user, setUser] = useState(null);
@@ -9,73 +12,86 @@ function App() {
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
 
-
   useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-    if (savedUser) setUser(savedUser);
+    localStorage.removeItem("user");
+    setUser(null);
     setLoading(false);
   }, []);
 
-
   useEffect(() => {
-    if (user) {
-      const savedTasks =
-        JSON.parse(localStorage.getItem(`tasks_${user}`)) || [];
-      setTasks(savedTasks);
-    } else {
-      setTasks([]);
-    }
-  }, [user]);
+  if (user) {
+    axios
+      .get("http://localhost:3002/tasks")
+      .then((res) => setTasks(res.data))
+      .catch((err) => console.error("Error al cargar tareas:", err));
+  } else {
+    setTasks([]);
+  }
+}, [user]);
 
-
-  useEffect(() => {
-    if (user) {
-      localStorage.setItem(`tasks_${user}`, JSON.stringify(tasks));
-    }
-  }, [tasks, user]);
-
-  const addTask = (text, description, author) => {
+  const addTask = async (description, author) => {
+  try {
     const newTask = {
       id: Date.now(),
       author: author || "Sin autor",
-      text,
       description,
       completed: false,
     };
-    setTasks((prev) => [...prev, newTask]);
-  };
+    const res = await axios.post("http://localhost:3002/tasks", newTask);
+    setTasks((prev) => [...prev, res.data]);
+    toast.success("✅ Tarea añadida correctamente");
+  } catch (err) {
+    console.error("Error al añadir tarea", err);
+    toast.error("❌ No se pudo añadir la tarea");
+  }
+};
 
-  const toggleTask = (id) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
-    );
+  const toggleTask = async (id) => {
+    try {
+      const task = tasks.find((t) => t.id === id);
+      const updated = { ...task, completed: !task.completed };
+      await axios.put(`http://localhost:3002/tasks/${id}`, updated);
+
+      setTasks((prev) =>
+        prev.map((t) => (t.id === id ? updated : t))
+      );
+      toast.info(
+        updated.completed ? "☑️ Tarea completada" : "↩️ Tarea marcada como pendiente"
+      );
+    } catch (err) {
+      console.error("Error al actualizar tarea:", err);
+      toast.error("❌ Error al actualizar tarea");
+    }
   };
 
   const filteredTasks = tasks.filter(
     (t) =>
-      t.author.toLowerCase().includes(filter.toLowerCase()) ||
-      t.description.toLowerCase().includes(filter.toLowerCase())
+      (t.author?.toLowerCase() || "").includes(filter?.toLowerCase() || "") ||
+      (t.description?.toLowerCase() || "").includes(filter?.toLowerCase() || "")
   );
 
   const handleLogout = () => {
     localStorage.removeItem("user");
     setUser(null);
+    toast.warning(" Sesión cerrada");
   };
-
 
   if (loading) {
     return (
       <div className="flex flex-col justify-center items-center h-screen bg-pink-100">
         <div className="w-10 h-10 border-4 border-pink-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <p className="text-lg font-semibold text-gray-700">
-          Cargando tareas
-        </p>
+        <p className="text-lg font-semibold text-gray-700">Cargando tareas</p>
       </div>
     );
   }
 
   if (!user) {
-    return <Login setUser={setUser} />;
+    return (
+      <>
+        <Login setUser={setUser} />
+        <ToastContainer position="top-right" autoClose={3000} />
+      </>
+    );
   }
 
   return (
@@ -98,6 +114,7 @@ function App() {
         <TaskForm addTask={addTask} setFilter={setFilter} />
         <TaskList tasks={filteredTasks} toggleTask={toggleTask} />
       </div>
+      <ToastContainer position="top-right" autoClose={3000} />
     </div>
   );
 }

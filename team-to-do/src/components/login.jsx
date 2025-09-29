@@ -1,12 +1,28 @@
+import axios from "axios";
+import { useState } from "react";
+
 export default function Login({ setUser }) {
-  const handleLogin = (e) => {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const user = e.target.username.value;
-    if (user === "usuario1" || user === "usuario2") {
-      localStorage.setItem("user", user); 
-      setUser(user);
-    } else {
-      alert("Usuario no válido (use usuario1 o usuario2)");
+
+    try {
+      const res = await axios.get("http://localhost:3002/users", {
+        params: { username, password },
+      });
+
+      if (res.data.length > 0) {
+        const user = res.data[0];
+        localStorage.setItem("user", user.username); 
+        setUser(user.username);
+      } else {
+        alert("Usuario o contraseña incorrectos");
+      }
+    } catch (error) {
+      console.error("Error al iniciar sesión:", error);
+      alert("Error de conexión con el servidor");
     }
   };
 
@@ -20,11 +36,21 @@ export default function Login({ setUser }) {
           Bienvenido a Team to do
         </h2>
         <input
-          name="username"
-          placeholder="Ingrese usuario (user1 o user2)"
+          type="text"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="Usuario"
+          className="border p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
+        />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Contraseña"
           className="border p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
         <button
+          type="submit"
           className="bg-blue-400 text-white p-2 rounded-md hover:bg-pink-600 transition-all shadow-md"
         >
           Iniciar Sesión
